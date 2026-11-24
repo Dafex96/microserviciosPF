@@ -5,7 +5,7 @@ spring:
   application:
     name: msUsuarios
   datasource:
-    url: jdbc:mysql://localhost:3306/ms_usuarios
+    url: jdbc:mysql://localhost:3306/ms_usuarios?createDatabaseIfNotExist=true
     username: root
     password: ''
   jpa:

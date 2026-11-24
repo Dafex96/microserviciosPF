@@ -22,7 +22,7 @@ public class CobranzaRestClient implements CobranzaClient {
     private final RestClient restClient;
 
     public CobranzaRestClient(RestClient.Builder builder,
-                              @Value("${reportes.cobranza.url:http://msCobranza}") String baseUrl) {
+                              @Value("http://localhost:8080") String baseUrl) {
         this.restClient = builder.baseUrl(baseUrl).build();
     }
 

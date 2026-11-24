@@ -5,7 +5,7 @@ spring:
   application:
     name: msCobranza
   datasource:
-    url: jdbc:mysql://localhost:3306/ms_cobranza
+    url: jdbc:mysql://localhost:3306/ms_cobranza?createDatabaseIfNotExist=true
     username: root
     password: ''
   jpa:
