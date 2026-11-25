@@ -57,6 +57,12 @@ public class Compromiso {
     @Builder.Default
     private String numeroCuota = "";
 
+    @Column(name = "plan_id", length = 36)
+    private String planId;
+
+    @Column
+    private Boolean aplazada;
+
     public int montoAPagar() {
         return monto + (estado == EstadoCompromiso.VENCIDO ? recargo : 0);
     }

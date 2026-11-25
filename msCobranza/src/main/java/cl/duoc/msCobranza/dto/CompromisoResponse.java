@@ -17,11 +17,12 @@ public record CompromisoResponse(
         EstadoCompromiso estado,
         Integer recargo,
         String numeroCuota,
+        String planId,
         int montoAPagar
 ) {
     public static CompromisoResponse desde(Compromiso c) {
         return new CompromisoResponse(c.getFolio(), c.getUsuarioId(), c.getRutUsuario(), c.getNombreUsuario(),
                 c.getEmpresa(), c.getConcepto(), c.getMonto(), c.getVencimiento(), c.getEstado(),
-                c.getRecargo(), c.getNumeroCuota(), c.montoAPagar());
+                c.getRecargo(), c.getNumeroCuota(), c.getPlanId(), c.montoAPagar());
     }
 }

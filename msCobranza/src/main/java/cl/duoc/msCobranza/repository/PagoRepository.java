@@ -14,6 +14,9 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
 
     Optional<Pago> findByNumeroComprobante(String numeroComprobante);
 
+    @Query("select p from Pago p where lower(p.empresa) = lower(:empresa)")
+    List<Pago> findByEmpresa(@Param("empresa") String empresa);
+
     boolean existsByFolio(String folio);
 
     @Query("select p from Pago p where p.folio in " +

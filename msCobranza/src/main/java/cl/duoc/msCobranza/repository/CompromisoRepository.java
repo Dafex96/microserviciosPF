@@ -2,7 +2,9 @@ package cl.duoc.msCobranza.repository;
 
 import cl.duoc.msCobranza.model.Compromiso;
 import cl.duoc.msCobranza.model.EstadoCompromiso;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,18 @@ import java.util.Optional;
 public interface CompromisoRepository extends JpaRepository<Compromiso, Long> {
 
     Optional<Compromiso> findByFolio(String folio);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Compromiso c where c.folio = :folio")
+    Optional<Compromiso> bloquearPorFolio(@Param("folio") String folio);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Compromiso> findByUsuarioIdAndPlanId(Long usuarioId, String planId);
+
+    List<Compromiso> findByEmpresaIgnoreCaseOrderByVencimientoAscIdAsc(String empresa);
+
+    boolean existsByUsuarioIdAndEmpresaIgnoreCaseAndConceptoIgnoreCaseAndNumeroCuota(
+            Long usuarioId, String empresa, String concepto, String numeroCuota);
 
     boolean existsByFolio(String folio);
 

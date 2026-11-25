@@ -15,24 +15,26 @@ spring:
         locator:
           enabled: true
           lower-case-service-id: true
-      routes:
-      
-        - id: ms_usuarios
-          uri: lb://msUsuarios
-          predicates:
-            - Path=/api/usuarios/**
+      server:
+        webmvc:
+          routes:
 
-        - id: ms_cobranza
-          uri: lb://msCobranza
-          predicates:
-            - Path=/api/cobranza/**
-      
-        - id: ms_habito
-          uri: lb://msHabito
-          predicates:
-            - Path=/api/habito/**
-        
-        - id: ms_reportes
-          uri: lb://msReportes
-          predicates:
-            - Path=/api/reportes/**
+            - id: ms_usuarios
+              uri: lb://msUsuarios
+              predicates:
+                - Path=/api/usuarios/**,/api/roles/**
+
+            - id: ms_cobranza
+              uri: lb://msCobranza
+              predicates:
+                - Path=/api/cobranza/**
+
+            - id: ms_habito
+              uri: lb://msHabito
+              predicates:
+                - Path=/api/habito/**
+
+            - id: ms_reportes
+              uri: lb://msReportes
+              predicates:
+                - Path=/api/reportes/**
