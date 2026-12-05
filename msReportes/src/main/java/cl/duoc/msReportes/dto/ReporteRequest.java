@@ -13,10 +13,8 @@ public record ReporteRequest(
         @NotBlank @Size(max = 40) String folio,
         @Schema(description = "Id del usuario que reporta", example = "1")
         @NotNull @Positive Long usuarioId,
-        @Schema(description = "Ya pagué por otro medio, No reconozco este cobro, El monto no corresponde u Otro",
-                example = "No reconozco este cobro")
+        @Schema(description = "Ya pagué por otro medio, No reconozco este cobro, El monto no corresponde u Otro", example = "No reconozco este cobro")
         @NotNull MotivoReporte motivo,
-        @Schema(description = "Obligatorio cuando el motivo es \"Otro\"", example = "El cobro incluye una multa")
-        @Size(max = 500) String comentario
-) {
+        @Schema(description = "Obligatorio cuando el motivo es \"Otro\" (máx. 500)", example = "El cobro incluye una multa")
+        @Size(max = 500) String comentario) {
 }

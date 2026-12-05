@@ -1,6 +1,7 @@
 package cl.duoc.msCobranza.controller;
 
 import cl.duoc.msCobranza.service.ServicioAsociadoService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
@@ -26,10 +27,11 @@ public class ServicioAsociadoController {
         return servicio.registrar(request.usuarioId(), request.nombreEmpresa(), request.rutPagador(), request.alias());
     }
 
+    @Schema(description = "Datos para asociar un servicio (empresa) a un usuario")
     public record Registro(
-            @NotNull @Positive Long usuarioId,
-            @NotBlank @Size(max = 120) String nombreEmpresa,
-            @NotBlank @Size(max = 15) String rutPagador,
-            @NotBlank @Size(max = 200) String alias
+            @Schema(description = "Id del usuario", example = "1") @NotNull @Positive Long usuarioId,
+            @Schema(description = "Nombre de la empresa", example = "Enel") @NotBlank @Size(max = 120) String nombreEmpresa,
+            @Schema(description = "RUT con el que figura el servicio en la empresa", example = "12.345.678-5") @NotBlank @Size(max = 15) String rutPagador,
+            @Schema(description = "Nombre con el que el usuario identifica el servicio", example = "Luz departamento") @NotBlank @Size(max = 200) String alias
     ) {}
 }

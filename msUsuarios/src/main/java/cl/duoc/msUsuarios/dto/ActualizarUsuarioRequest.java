@@ -7,25 +7,24 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "Datos editables del perfil. El RUT solo se valida si cambia")
 public record ActualizarUsuarioRequest(
-        @Schema(example = "12.345.678-5")
+        @Schema(description = "RUT del usuario", example = "12.345.678-5")
         @NotBlank(message = "Ingresa el RUT") String rut,
-
-        @Schema(example = "Camila Rojas")
+        @Schema(description = "Nombre completo, solo letras y espacios (máx. 100)", example = "Camila Rojas")
         @NotBlank(message = "Ingresa el nombre")
         @Size(max = 100, message = "El nombre es demasiado largo")
         @Pattern(regexp = "^[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]+$", message = "El nombre solo puede tener letras y espacios")
         String nombre,
-
-        @Schema(example = "camila@gmail.com")
+        @Schema(description = "Correo electrónico (máx. 100)", example = "camila@gmail.com")
         @NotBlank(message = "Ingresa el correo")
         @Size(max = 100, message = "El correo es demasiado largo")
         @Pattern(regexp = "^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$", message = "Ingresa un correo válido")
         String correo,
-
-        @Schema(description = "Si no se envía, se mantiene el rol actual")
+        @Schema(description = "Id del rol. Si no se envía, se mantiene el rol actual", example = "1")
         Long rolId,
-
+        @Schema(description = "Teléfono (máx. 20)", example = "+56912345678")
         @Size(max = 20, message = "El teléfono es demasiado largo") String telefono,
+        @Schema(description = "Dirección (máx. 150)", example = "Av. Principal 123")
         @Size(max = 150, message = "La dirección es demasiado larga") String direccion,
+        @Schema(description = "Ciudad (máx. 80)", example = "Santiago")
         @Size(max = 80, message = "La ciudad es demasiado larga") String ciudad) {
 }

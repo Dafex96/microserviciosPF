@@ -2,6 +2,7 @@ package cl.duoc.msCobranza.controller;
 
 import cl.duoc.msCobranza.dto.CompromisoResponse;
 import cl.duoc.msCobranza.service.EjecutivoService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
@@ -57,9 +58,20 @@ public class EjecutivoController {
         return servicio.anular(id, folio, solicitud.motivo());
     }
 
-    public record Registro(@NotBlank @Size(max = 15) String rut, @NotBlank @Size(max = 200) String concepto,
-                           @NotNull @Positive Integer monto, @NotNull LocalDate vencimiento,
-                           @Min(1) @Max(120) Integer cantidad) {}
-    public record Edicion(@NotNull @Positive Integer monto, @NotNull LocalDate vencimiento) {}
-    public record Anulacion(@NotBlank @Size(max = 500) String motivo) {}
+    @Schema(description = "Datos para crear un compromiso (o un plan de cuotas) a un cliente")
+    public record Registro(
+            @Schema(description = "RUT del cliente", example = "12.345.678-5") @NotBlank @Size(max = 15) String rut,
+            @Schema(description = "Concepto del cobro", example = "Luz") @NotBlank @Size(max = 200) String concepto,
+            @Schema(description = "Monto total en pesos chilenos", example = "90000") @NotNull @Positive Integer monto,
+            @Schema(description = "Fecha de vencimiento (de la primera cuota si hay varias)", example = "2026-12-20") @NotNull LocalDate vencimiento,
+            @Schema(description = "Cantidad de cuotas (1 a 120). Si no se envía se crea un único compromiso sin cuotas", example = "3") @Min(1) @Max(120) Integer cantidad) {}
+
+    @Schema(description = "Nuevos valores de una cuota")
+    public record Edicion(
+            @Schema(description = "Nuevo monto en pesos chilenos", example = "30000") @NotNull @Positive Integer monto,
+            @Schema(description = "Nueva fecha de vencimiento", example = "2026-12-28") @NotNull LocalDate vencimiento) {}
+
+    @Schema(description = "Motivo por el que se anula un compromiso")
+    public record Anulacion(
+            @Schema(description = "Motivo de la anulación", example = "Cobro duplicado") @NotBlank @Size(max = 500) String motivo) {}
 }

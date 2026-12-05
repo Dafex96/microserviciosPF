@@ -10,6 +10,7 @@ import cl.duoc.msUsuarios.dto.RegistroUsuarioRequest;
 import cl.duoc.msUsuarios.dto.UsuarioResponse;
 import cl.duoc.msUsuarios.service.UsuarioService;
 import cl.duoc.msUsuarios.service.Sesiones;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.web.bind.annotation.RequestHeader;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -71,7 +72,14 @@ public class UsuarioController {
         return new Identidad(usuario.id(), usuario.rolNombre(), usuario.empresa());
     }
 
-    public record Identidad(Long id, String rolNombre, String empresa) {}
+    @Schema(description = "Identidad de la sesión activa")
+    public record Identidad(
+            @Schema(description = "Id del usuario", example = "1")
+            Long id,
+            @Schema(description = "Nombre del rol", example = "CLIENTE")
+            String rolNombre,
+            @Schema(description = "Empresa asociada al usuario. Puede ser nulo", example = "Enel")
+            String empresa) {}
 
 
     @Operation(summary = "Listar usuarios ordenados por nombre")

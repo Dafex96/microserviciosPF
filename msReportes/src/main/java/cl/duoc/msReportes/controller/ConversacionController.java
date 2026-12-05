@@ -5,6 +5,7 @@ import cl.duoc.msReportes.dto.ReporteResponse;
 import cl.duoc.msReportes.service.ConversacionService;
 import cl.duoc.msReportes.service.ConversacionService.Entrada;
 import cl.duoc.msReportes.service.ConversacionService.Hilo;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -50,5 +51,10 @@ public class ConversacionController {
                 .body(mensaje.getArchivo());
     }
 
-    public record Apertura(@Valid @NotNull ReporteRequest reporte, @Valid @NotNull Entrada mensaje) {}
+    @Schema(description = "Reporte junto con su primer mensaje")
+    public record Apertura(
+            @Schema(description = "Datos del reporte")
+            @Valid @NotNull ReporteRequest reporte,
+            @Schema(description = "Primer mensaje de la conversación")
+            @Valid @NotNull Entrada mensaje) {}
 }

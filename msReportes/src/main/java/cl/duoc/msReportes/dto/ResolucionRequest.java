@@ -7,11 +7,8 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "Resolución de un reporte")
 public record ResolucionRequest(
-        @Schema(description = "Estado en que queda el compromiso: \"Pendiente\" (se reactiva) o \"Anulado\"",
-                example = "Pendiente")
+        @Schema(description = "Estado en que queda el compromiso: \"Pendiente\" (se reactiva) o \"Anulado\"", example = "Pendiente")
         @NotNull ResultadoRevision estadoCompromiso,
-        @Schema(description = "Respuesta para el usuario. Si no se envía se usa una respuesta estándar",
-                example = "Verificamos tu reporte y el cobro es correcto.")
-        @Size(max = 500) String respuesta
-) {
+        @Schema(description = "Respuesta para el usuario. Si no se envía se usa una respuesta estándar (máx. 500)", example = "Verificamos tu reporte y el cobro es correcto.")
+        @Size(max = 500) String respuesta) {
 }

@@ -8,6 +8,7 @@ import cl.duoc.msReportes.model.EstadoReporte;
 import cl.duoc.msReportes.model.MensajeReporte;
 import cl.duoc.msReportes.repository.MensajeReporteRepository;
 import cl.duoc.msReportes.repository.ReporteRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -166,8 +167,22 @@ public class ConversacionService {
     }
 
     public record Identidad(Long id, String rolNombre, String empresa) {}
-    public record Entrada(@jakarta.validation.constraints.Size(max = 2000) String texto,
-                          @jakarta.validation.constraints.Size(max = 180) String nombreArchivo,
-                          String archivoBase64) {}
-    public record Hilo(EstadoReporte estado, String comentario, String respuesta, List<MensajeResponse> mensajes) {}
+    @Schema(description = "Mensaje que se envía a la conversación de un reporte")
+    public record Entrada(
+            @Schema(description = "Texto del mensaje (máx. 2000)", example = "Adjunto la boleta")
+            @jakarta.validation.constraints.Size(max = 2000) String texto,
+            @Schema(description = "Nombre del documento adjunto (máx. 180). Obligatorio si se envía archivo", example = "boleta.pdf")
+            @jakarta.validation.constraints.Size(max = 180) String nombreArchivo,
+            @Schema(description = "Documento en Base64, de hasta 5 MB")
+            String archivoBase64) {}
+    @Schema(description = "Conversación completa de un reporte")
+    public record Hilo(
+            @Schema(description = "Estado del reporte")
+            EstadoReporte estado,
+            @Schema(description = "Comentario original del usuario. Puede ser nulo", example = "El cobro incluye una multa")
+            String comentario,
+            @Schema(description = "Respuesta dada al usuario. Nula mientras no se resuelve")
+            String respuesta,
+            @Schema(description = "Mensajes en orden cronológico")
+            List<MensajeResponse> mensajes) {}
 }

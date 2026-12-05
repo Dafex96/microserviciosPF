@@ -2,6 +2,7 @@ package cl.duoc.msCobranza.controller;
 
 import cl.duoc.msCobranza.dto.CompromisoResponse;
 import cl.duoc.msCobranza.service.CuotasService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,12 @@ public class CuotasController {
         return servicio.aplazar(folio, solicitud.usuarioId());
     }
 
-    public record Plan(@NotNull @Positive Long usuarioId, @NotNull @Min(2) @Max(12) Integer cantidad) {}
-    public record Aplazamiento(@NotNull @Positive Long usuarioId) {}
+    @Schema(description = "Solicitud para dividir un compromiso en cuotas")
+    public record Plan(
+            @Schema(description = "Id del usuario dueño del compromiso", example = "1") @NotNull @Positive Long usuarioId,
+            @Schema(description = "Cantidad de cuotas (2 a 12)", example = "3") @NotNull @Min(2) @Max(12) Integer cantidad) {}
+
+    @Schema(description = "Solicitud para aplazar una cuota")
+    public record Aplazamiento(
+            @Schema(description = "Id del usuario dueño del compromiso", example = "1") @NotNull @Positive Long usuarioId) {}
 }

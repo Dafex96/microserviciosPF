@@ -4,6 +4,7 @@ import cl.duoc.msCobranza.exception.RecursoNoEncontradoException;
 import cl.duoc.msCobranza.exception.ReglaNegocioException;
 import cl.duoc.msCobranza.model.ServicioAsociado;
 import cl.duoc.msCobranza.repository.ServicioAsociadoRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -115,7 +116,13 @@ public class ServicioAsociadoService {
 
     private record Usuario(String rolNombre) {}
 
-    public record ServicioResponse(Long id, Long usuarioId, String nombreEmpresa, String rutPagador, String alias) {
+    @Schema(description = "Servicio (empresa) asociado a un usuario")
+    public record ServicioResponse(
+            @Schema(description = "Id del servicio asociado", example = "1") Long id,
+            @Schema(description = "Id del usuario", example = "1") Long usuarioId,
+            @Schema(description = "Nombre de la empresa", example = "Enel") String nombreEmpresa,
+            @Schema(description = "RUT con el que figura el servicio en la empresa", example = "12.345.678-5") String rutPagador,
+            @Schema(description = "Nombre con el que el usuario identifica el servicio", example = "Luz departamento") String alias) {
         static ServicioResponse desde(ServicioAsociado servicio) {
             return new ServicioResponse(servicio.getId(), servicio.getUsuarioId(), servicio.getNombreEmpresa(),
                     servicio.getRutPagador(), servicio.getAlias());
