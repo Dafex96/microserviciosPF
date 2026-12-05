@@ -55,6 +55,12 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.CONFLICT, "El RUT o el correo ya están registrados", null);
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> estadoHttp(org.springframework.web.server.ResponseStatusException ex) {
+        HttpStatus estado = HttpStatus.valueOf(ex.getStatusCode().value());
+        return construir(estado, ex.getReason() == null ? estado.getReasonPhrase() : ex.getReason(), null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> inesperado(Exception ex) {
         log.error("Error inesperado", ex);

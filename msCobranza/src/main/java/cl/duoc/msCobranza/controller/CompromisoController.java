@@ -12,9 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -40,16 +38,6 @@ public class CompromisoController {
     @ApiResponse(responseCode = "404", description = "No existe el folio")
     public CompromisoResponse obtener(@PathVariable String folio) {
         return servicio.obtener(folio);
-    }
-
-    @PostMapping
-    @Operation(summary = "Registrar un compromiso")
-    @ApiResponse(responseCode = "409", description = "Ya existe un compromiso con ese folio")
-    public ResponseEntity<CompromisoResponse> crear(@Valid @RequestBody CompromisoRequest req) {
-        CompromisoResponse creado = servicio.crear(req);
-        URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{folio}").buildAndExpand(creado.folio()).toUri();
-        return ResponseEntity.created(ubicacion).body(creado);
     }
 
     @DeleteMapping("/{folio}")

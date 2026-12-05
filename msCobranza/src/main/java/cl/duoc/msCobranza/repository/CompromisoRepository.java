@@ -30,8 +30,6 @@ public interface CompromisoRepository extends JpaRepository<Compromiso, Long> {
     boolean existsByUsuarioIdAndEmpresaIgnoreCaseAndConceptoIgnoreCaseAndNumeroCuota(
             Long usuarioId, String empresa, String concepto, String numeroCuota);
 
-    boolean existsByFolio(String folio);
-
     List<Compromiso> findAllByOrderByVencimientoAscIdAsc();
 
     List<Compromiso> findByUsuarioIdOrderByVencimientoAscIdAsc(Long usuarioId);

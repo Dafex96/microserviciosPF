@@ -19,31 +19,41 @@ public class EjecutivoController {
     private final EjecutivoService servicio;
 
     @GetMapping("/compromisos")
-    public List<CompromisoResponse> listar(@PathVariable Long id) {
+    public List<CompromisoResponse> listar(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacion) {
+        servicio.validarSesion(id, autorizacion);
         return servicio.listar(id);
     }
 
     @GetMapping("/montos-pagados")
-    public Map<String, Integer> montosPagados(@PathVariable Long id) {
+    public Map<String, Integer> montosPagados(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacion) {
+        servicio.validarSesion(id, autorizacion);
         return servicio.montosPagados(id);
     }
 
     @PostMapping("/compromisos")
     @ResponseStatus(HttpStatus.CREATED)
-    public List<CompromisoResponse> crear(@PathVariable Long id, @Valid @RequestBody Registro solicitud) {
+    public List<CompromisoResponse> crear(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacion, @Valid @RequestBody Registro solicitud) {
+        servicio.validarSesion(id, autorizacion);
         return servicio.crear(id, solicitud.rut(), solicitud.concepto(), solicitud.monto(),
                 solicitud.vencimiento(), solicitud.cantidad());
     }
 
     @PatchMapping("/compromisos/{folio}/cuota")
     public CompromisoResponse modificar(@PathVariable Long id, @PathVariable String folio,
+                                        @RequestHeader(value = "Authorization", required = false) String autorizacion,
                                         @Valid @RequestBody Edicion solicitud) {
+        servicio.validarSesion(id, autorizacion);
         return servicio.modificar(id, folio, solicitud.monto(), solicitud.vencimiento());
     }
 
     @PatchMapping("/compromisos/{folio}/anulacion")
     public CompromisoResponse anular(@PathVariable Long id, @PathVariable String folio,
+                                     @RequestHeader(value = "Authorization", required = false) String autorizacion,
                                      @Valid @RequestBody Anulacion solicitud) {
+        servicio.validarSesion(id, autorizacion);
         return servicio.anular(id, folio, solicitud.motivo());
     }
 

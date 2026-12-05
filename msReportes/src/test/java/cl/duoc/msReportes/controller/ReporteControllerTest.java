@@ -5,6 +5,7 @@ import cl.duoc.msReportes.model.EstadoReporte;
 import cl.duoc.msReportes.model.MotivoReporte;
 import cl.duoc.msReportes.model.ResultadoRevision;
 import cl.duoc.msReportes.service.ReporteService;
+import cl.duoc.msReportes.service.ConversacionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ class ReporteControllerTest {
 
     @Mock
     ReporteService servicio;
+    @Mock
+    ConversacionService conversacion;
     @InjectMocks
     ReporteController controller;
 
@@ -50,9 +53,9 @@ class ReporteControllerTest {
     @Test
     void registrarResponde201ConLocation() {
         ReporteRequest req = new ReporteRequest("PF-1", 1L, MotivoReporte.OTRO, "comentario");
-        when(servicio.registrar(req)).thenReturn(respuesta(EstadoReporte.PENDIENTE));
+        when(conversacion.abrir("Bearer cliente", req, new ConversacionService.Entrada(null, null, null))).thenReturn(respuesta(EstadoReporte.PENDIENTE));
 
-        ResponseEntity<ReporteResponse> r = controller.registrar(req);
+        ResponseEntity<ReporteResponse> r = controller.registrar(req, "Bearer cliente");
 
         assertEquals(201, r.getStatusCode().value());
         assertTrue(r.getHeaders().getLocation().toString().endsWith("/api/reportes/PF-1"));
@@ -60,33 +63,34 @@ class ReporteControllerTest {
 
     @Test
     void listarConvierteElEstadoDeTexto() {
-        when(servicio.listar(1L, EstadoReporte.EN_PROCESO)).thenReturn(List.of(respuesta(EstadoReporte.EN_PROCESO)));
-        assertEquals(1, controller.listar(1L, "En proceso").size());
+        when(conversacion.listarReportes("Bearer cliente", 1L, EstadoReporte.EN_PROCESO)).thenReturn(List.of(respuesta(EstadoReporte.EN_PROCESO)));
+        assertEquals(1, controller.listar(1L, "En proceso", "Bearer cliente").size());
     }
 
     @Test
     void listarSinFiltros() {
-        when(servicio.listar(null, null)).thenReturn(List.of());
-        assertTrue(controller.listar(null, null).isEmpty());
+        when(conversacion.listarReportes("Bearer agente", null, null)).thenReturn(List.of());
+        assertTrue(controller.listar(null, null, "Bearer agente").isEmpty());
     }
 
     @Test
     void resumenYMotivos() {
-        when(servicio.resumen()).thenReturn(new ResumenResponse(3, 1, 1, 1));
+        when(conversacion.empresaDeAgente("Bearer agente")).thenReturn("Duoc Uc");
+        when(servicio.resumenEmpresa("Duoc Uc")).thenReturn(new ResumenResponse(3, 1, 1, 1));
         when(servicio.motivos()).thenReturn(List.of("Otro"));
-        assertEquals(3, controller.resumen().total());
+        assertEquals(3, controller.resumen("Bearer agente").total());
         assertEquals(List.of("Otro"), controller.motivos());
     }
 
     @Test
     void obtenerTomarYResolver() {
-        when(servicio.obtener("PF-1")).thenReturn(respuesta(EstadoReporte.PENDIENTE));
+        when(conversacion.obtener("PF-1", "Bearer agente")).thenReturn(respuesta(EstadoReporte.PENDIENTE));
         when(servicio.tomar("PF-1")).thenReturn(respuesta(EstadoReporte.EN_PROCESO));
         ResolucionRequest req = new ResolucionRequest(ResultadoRevision.ANULADO, null);
         when(servicio.resolver("PF-1", req)).thenReturn(respuesta(EstadoReporte.RESUELTO));
 
-        assertEquals(EstadoReporte.PENDIENTE, controller.obtener("PF-1").estado());
-        assertEquals(EstadoReporte.EN_PROCESO, controller.tomar("PF-1").estado());
-        assertEquals(EstadoReporte.RESUELTO, controller.resolver("PF-1", req).estado());
+        assertEquals(EstadoReporte.PENDIENTE, controller.obtener("PF-1", "Bearer agente").estado());
+        assertEquals(EstadoReporte.EN_PROCESO, controller.tomar("PF-1", "Bearer agente").estado());
+        assertEquals(EstadoReporte.RESUELTO, controller.resolver("PF-1", req, "Bearer agente").estado());
     }
 }

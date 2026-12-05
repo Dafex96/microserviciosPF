@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import cl.duoc.msUsuarios.model.Usuario;
+import cl.duoc.msUsuarios.dto.ClienteParaCompromiso;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
@@ -24,6 +25,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByRutAndIdNot(String rut, Long id);
 
     List<Usuario> findByRolIdOrderByNombreAsc(Long rolId);
+
+    @Query("""
+            SELECT new cl.duoc.msUsuarios.dto.ClienteParaCompromiso(u.rut, u.nombre)
+            FROM Usuario u WHERE u.rolId = :rolId ORDER BY u.nombre, u.rut
+            """)
+    List<ClienteParaCompromiso> listarClientesParaCompromiso(@Param("rolId") Long rolId);
 
     @Query("""
             SELECT u FROM Usuario u

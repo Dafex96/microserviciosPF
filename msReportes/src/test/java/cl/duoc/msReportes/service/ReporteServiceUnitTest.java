@@ -60,7 +60,7 @@ class ReporteServiceUnitTest {
     }
 
     private void existe(Reporte r) {
-        when(reportes.findByFolio(r.getFolio())).thenReturn(Optional.of(r));
+        when(reportes.bloquearPorFolio(r.getFolio())).thenReturn(Optional.of(r));
     }
 
     @Test
@@ -114,14 +114,14 @@ class ReporteServiceUnitTest {
     }
 
     @Test
-    void siHayUnReporteSimultaneoDevuelveElCompromisoASuEstado() {
+    void unReporteSimultaneoNoModificaElCompromiso() {
         when(cobranza.obtener("PF-1")).thenReturn(compromiso(1L, "Pendiente"));
         when(reportes.saveAndFlush(any(Reporte.class))).thenThrow(new DataIntegrityViolationException("duplicado"));
 
         assertThrows(ReglaNegocioException.class,
                 () -> servicio.registrar(new ReporteRequest("PF-1", 1L, MotivoReporte.NO_RECONOZCO_COBRO, null)));
 
-        verify(cobranza).resolverRevision("PF-1", "Pendiente");
+        verify(cobranza, never()).marcarEnRevision("PF-1");
     }
 
     @Test
@@ -143,7 +143,7 @@ class ReporteServiceUnitTest {
 
     @Test
     void tomarUnReporteInexistente() {
-        when(reportes.findByFolio("X")).thenReturn(Optional.empty());
+        when(reportes.bloquearPorFolio("X")).thenReturn(Optional.empty());
         assertThrows(RecursoNoEncontradoException.class, () -> servicio.tomar("X"));
     }
 
@@ -212,7 +212,7 @@ class ReporteServiceUnitTest {
 
     @Test
     void obtenerPorFolio() {
-        existe(reporte(EstadoReporte.PENDIENTE));
+        when(reportes.findByFolio("PF-1")).thenReturn(Optional.of(reporte(EstadoReporte.PENDIENTE)));
         assertEquals("PF-1", servicio.obtener("PF-1").folio());
     }
 

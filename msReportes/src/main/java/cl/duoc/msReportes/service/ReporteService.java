@@ -36,6 +36,19 @@ public class ReporteService {
     }
 
     @Transactional(readOnly = true)
+    public List<ReporteResponse> listarEmpresa(String empresa, Long usuarioId, EstadoReporte estado) {
+        return reportes.listarEmpresa(empresa, usuarioId, estado).stream().map(ReporteResponse::desde).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ResumenResponse resumenEmpresa(String empresa) {
+        long pendientes = reportes.countByEstadoAndEmpresaIgnoreCase(EstadoReporte.PENDIENTE, empresa);
+        long enProceso = reportes.countByEstadoAndEmpresaIgnoreCase(EstadoReporte.EN_PROCESO, empresa);
+        long resueltos = reportes.countByEstadoAndEmpresaIgnoreCase(EstadoReporte.RESUELTO, empresa);
+        return new ResumenResponse(pendientes + enProceso + resueltos, pendientes, enProceso, resueltos);
+    }
+
+    @Transactional(readOnly = true)
     public ReporteResponse obtener(String folio) {
         return ReporteResponse.desde(buscar(folio));
     }
@@ -72,10 +85,10 @@ public class ReporteService {
                     + folio + " está en estado '" + compromiso.estado() + "'");
         }
 
-        cobranza.marcarEnRevision(folio);
         LocalDateTime ahora = LocalDateTime.now(clock);
+        Reporte reporte;
         try {
-            Reporte reporte = reportes.saveAndFlush(Reporte.builder()
+            reporte = reportes.saveAndFlush(Reporte.builder()
                     .folio(folio)
                     .usuarioId(req.usuarioId())
                     .empresa(compromiso.empresa())
@@ -86,16 +99,17 @@ public class ReporteService {
                     .fechaReporte(ahora)
                     .fechaActualizacion(ahora)
                     .build());
-            return ReporteResponse.desde(reporte);
         } catch (DataIntegrityViolationException e) {
-            cobranza.resolverRevision(folio, ResultadoRevision.PENDIENTE.getEtiqueta());
             throw new ReglaNegocioException("Ya existe un reporte para el compromiso " + folio);
         }
+        cobranza.marcarEnRevision(folio);
+        return ReporteResponse.desde(reporte);
     }
 
     @Transactional
     public ReporteResponse tomar(String folio) {
-        Reporte reporte = buscar(folio);
+        Reporte reporte = reportes.bloquearPorFolio(folio)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe un reporte para el compromiso " + folio));
         if (reporte.getEstado() != EstadoReporte.PENDIENTE) {
             throw new ReglaNegocioException("Solo un reporte Pendiente puede tomarse; el reporte de " + folio
                     + " está '" + reporte.getEstado().getEtiqueta() + "'");
@@ -107,7 +121,8 @@ public class ReporteService {
 
     @Transactional
     public ReporteResponse resolver(String folio, ResolucionRequest req) {
-        Reporte reporte = buscar(folio);
+        Reporte reporte = reportes.bloquearPorFolio(folio)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe un reporte para el compromiso " + folio));
         if (reporte.getEstado() != EstadoReporte.EN_PROCESO) {
             throw new ReglaNegocioException("Solo un reporte En proceso puede resolverse; el reporte de " + folio
                     + " está '" + reporte.getEstado().getEtiqueta() + "'");

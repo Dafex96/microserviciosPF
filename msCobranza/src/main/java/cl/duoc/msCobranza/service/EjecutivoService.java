@@ -9,6 +9,9 @@ import cl.duoc.msCobranza.repository.CompromisoRepository;
 import cl.duoc.msCobranza.repository.PagoRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
@@ -23,24 +26,20 @@ import static cl.duoc.msCobranza.model.EstadoCompromiso.*;
 
 @Service
 public class EjecutivoService {
-    private static final String DUOC = "Duoc Uc";
 
     private final CompromisoRepository compromisos;
     private final PagoRepository pagos;
     private final EntityManager auditoria;
     private final Clock clock;
     private final RestClient usuarios;
-    private final Set<String> ejecutivosDuoc;
 
     public EjecutivoService(CompromisoRepository compromisos, PagoRepository pagos, EntityManager auditoria, Clock clock,
-                            @Value("${pagoflex.usuarios.url:http://localhost:8080}") String usuariosUrl,
-                            @Value("${pagoflex.ejecutivos.duoc:carla@empresa.com,carla@duocuc.cl}") String correos) {
+                            @Value("${pagoflex.usuarios.url:http://localhost:8080}") String usuariosUrl) {
         this.compromisos = compromisos;
         this.pagos = pagos;
         this.auditoria = auditoria;
         this.clock = clock;
         this.usuarios = RestClient.builder().baseUrl(usuariosUrl).build();
-        this.ejecutivosDuoc = new HashSet<>(Arrays.asList(correos.toLowerCase(Locale.ROOT).split("\\s*,\\s*")));
     }
 
     @Transactional
@@ -124,6 +123,47 @@ public class EjecutivoService {
         return CompromisoResponse.desde(compromiso);
     }
 
+    public void validarSesion(Long id, String autorizacion) {
+        Identidad identidad = identidad(autorizacion);
+        if (!id.equals(identidad.id()) || !"EJECUTIVO".equals(identidad.rolNombre())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Se requiere una cuenta ejecutiva");
+        }
+    }
+
+    @Transactional
+    public List<CompromisoResponse> listarParaAgente(String autorizacion) {
+        Identidad identidad = identidad(autorizacion);
+        if (!"AGENTE".equals(identidad.rolNombre()) || identidad.empresa() == null || identidad.empresa().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Se requiere un agente con empresa asignada");
+        }
+        sincronizarVencidos();
+        return compromisos.findByEmpresaIgnoreCaseOrderByVencimientoAscIdAsc(identidad.empresa()).stream()
+                .map(CompromisoResponse::desde).toList();
+    }
+
+    private Identidad identidad(String autorizacion) {
+        if (autorizacion == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Vuelve a iniciar sesión");
+        }
+        Identidad identidad;
+        try {
+            identidad = usuarios.get().uri("/api/usuarios/sesion").header("Authorization", autorizacion)
+                    .retrieve().body(Identidad.class);
+        } catch (HttpClientErrorException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Vuelve a iniciar sesión");
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo verificar la sesión");
+        }
+        if (identidad == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vuelve a iniciar sesión");
+        }
+        return identidad;
+    }
+
+    private record Identidad(Long id, String rolNombre, String empresa) {}
+
     private String empresaDe(Long id) {
         Usuario usuario;
         try {
@@ -132,10 +172,10 @@ public class EjecutivoService {
             throw new ReglaNegocioException("No se pudo consultar al ejecutivo");
         }
         if (usuario == null || !"EJECUTIVO".equalsIgnoreCase(usuario.rolNombre())
-                || !ejecutivosDuoc.contains(usuario.correo().toLowerCase(Locale.ROOT))) {
+                || usuario.empresa() == null || usuario.empresa().isBlank()) {
             throw new ReglaNegocioException("El ejecutivo no tiene una empresa asignada");
         }
-        return DUOC;
+        return usuario.empresa();
     }
 
     private Usuario buscarCliente(String rut) {
@@ -172,5 +212,5 @@ public class EjecutivoService {
         return Integer.parseInt(c.getNumeroCuota().split("/", 2)[0]);
     }
 
-    private record Usuario(Long id, String rut, String nombre, String correo, String rolNombre) {}
+    private record Usuario(Long id, String rut, String nombre, String rolNombre, String empresa) {}
 }

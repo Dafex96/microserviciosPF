@@ -107,7 +107,7 @@ public class CuotasService {
             throw new ReglaNegocioException("El compromiso tiene un pago registrado");
         }
         try {
-            reportes.get().uri("/api/reportes/{folio}", folio).retrieve().toBodilessEntity();
+            reportes.head().uri("/api/reportes/{folio}/existencia", folio).retrieve().toBodilessEntity();
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == 404) return;
             throw new ReglaNegocioException("No se pudo verificar el historial de reportes");

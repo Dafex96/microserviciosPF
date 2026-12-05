@@ -4,10 +4,13 @@ import cl.duoc.msUsuarios.dto.ActualizarUsuarioRequest;
 import cl.duoc.msUsuarios.dto.AvatarRequest;
 import cl.duoc.msUsuarios.dto.CambiarContrasenaRequest;
 import cl.duoc.msUsuarios.dto.LoginRequest;
+import cl.duoc.msUsuarios.dto.ClienteParaCompromiso;
 import cl.duoc.msUsuarios.dto.MensajeResponse;
 import cl.duoc.msUsuarios.dto.RegistroUsuarioRequest;
 import cl.duoc.msUsuarios.dto.UsuarioResponse;
 import cl.duoc.msUsuarios.service.UsuarioService;
+import cl.duoc.msUsuarios.service.Sesiones;
+import org.springframework.web.bind.annotation.RequestHeader;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -32,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final Sesiones sesiones;
 
     @Operation(summary = "Registrar un usuario nuevo")
     @PostMapping
@@ -40,11 +44,35 @@ public class UsuarioController {
         return ResponseEntity.created(URI.create("/api/usuarios/" + creado.id())).body(creado);
     }
 
+    @GetMapping("/clientes-para-compromiso")
+    public List<ClienteParaCompromiso> listarClientesParaCompromiso(
+            @RequestHeader(value = "Authorization", required = false) String autorizacion) {
+        return usuarioService.listarClientesParaCompromiso(sesiones.verificar(autorizacion));
+    }
+
+    @PostMapping("/agentes")
+    public ResponseEntity<UsuarioResponse> registrarAgente(
+            @RequestHeader(value = "Authorization", required = false) String autorizacion,
+            @Valid @RequestBody RegistroUsuarioRequest req) {
+        UsuarioResponse agente = usuarioService.registrarAgente(req, sesiones.verificar(autorizacion));
+        return ResponseEntity.created(URI.create("/api/usuarios/" + agente.id())).body(agente);
+    }
+
     @Operation(summary = "Iniciar sesión con correo o RUT")
     @PostMapping("/login")
-    public UsuarioResponse login(@Valid @RequestBody LoginRequest req) {
-        return usuarioService.login(req);
+    public ResponseEntity<UsuarioResponse> login(@Valid @RequestBody LoginRequest req) {
+        UsuarioResponse usuario = usuarioService.login(req);
+        return ResponseEntity.ok().header("X-Session-Token", sesiones.crear(usuario.id())).body(usuario);
     }
+
+    @GetMapping("/sesion")
+    public Identidad sesion(@RequestHeader(value = "Authorization", required = false) String autorizacion) {
+        UsuarioResponse usuario = usuarioService.obtener(sesiones.verificar(autorizacion));
+        return new Identidad(usuario.id(), usuario.rolNombre(), usuario.empresa());
+    }
+
+    public record Identidad(Long id, String rolNombre, String empresa) {}
+
 
     @Operation(summary = "Listar usuarios ordenados por nombre")
     @GetMapping
@@ -78,7 +106,12 @@ public class UsuarioController {
 
     @Operation(summary = "Actualizar la foto de perfil (Base64)")
     @PutMapping("/{id}/avatar")
-    public UsuarioResponse actualizarAvatar(@PathVariable Long id, @Valid @RequestBody AvatarRequest req) {
+    public UsuarioResponse actualizarAvatar(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacion,
+            @Valid @RequestBody AvatarRequest req) {
+        if (!sesiones.verificar(autorizacion).equals(id)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        }
         return usuarioService.actualizarAvatar(id, req.avatar());
     }
 

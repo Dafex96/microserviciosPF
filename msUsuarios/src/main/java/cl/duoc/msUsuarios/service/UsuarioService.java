@@ -3,6 +3,7 @@ package cl.duoc.msUsuarios.service;
 import cl.duoc.msUsuarios.dto.ActualizarUsuarioRequest;
 import cl.duoc.msUsuarios.dto.CambiarContrasenaRequest;
 import cl.duoc.msUsuarios.dto.LoginRequest;
+import cl.duoc.msUsuarios.dto.ClienteParaCompromiso;
 import cl.duoc.msUsuarios.dto.RegistroUsuarioRequest;
 import cl.duoc.msUsuarios.dto.UsuarioResponse;
 import cl.duoc.msUsuarios.exception.ConflictoException;
@@ -28,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class UsuarioService {
 
     private static final Long ROL_CLIENTE = 1L;
+    private static final java.util.Set<String> CORREOS_RESERVADOS = java.util.Set.of(
+            "carla@duocuc.cl", "ejecutivo@aguasandinas.example", "agente@aguasandinas.example",
+            "miguel@aguasandinas.cl", "lucia@agenteagua.cl", "matias@agenteduoc.cl", "matias@pagoflex.com");
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
@@ -35,6 +39,39 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponse registrar(RegistroUsuarioRequest req) {
+        if (req.rolId() != null && !ROL_CLIENTE.equals(req.rolId())) {
+            throw new SolicitudInvalidaException("El registro público es para clientes");
+        }
+        return registrarConRol(req, ROL_CLIENTE, null);
+    }
+
+    @Transactional
+    public UsuarioResponse registrarAgente(RegistroUsuarioRequest req, Long ejecutivoId) {
+        Usuario ejecutivo = exigirEjecutivoConEmpresa(ejecutivoId);
+        return registrarConRol(req, 2L, ejecutivo.getEmpresa());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClienteParaCompromiso> listarClientesParaCompromiso(Long ejecutivoId) {
+        exigirEjecutivoConEmpresa(ejecutivoId);
+        return usuarioRepository.listarClientesParaCompromiso(ROL_CLIENTE);
+    }
+
+    private Usuario exigirEjecutivoConEmpresa(Long ejecutivoId) {
+        Usuario ejecutivo = buscarEntidad(ejecutivoId);
+        if (!Long.valueOf(3L).equals(ejecutivo.getRolId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Se requiere una cuenta ejecutiva");
+        }
+        String empresa = ejecutivo.getEmpresa();
+        if (empresa == null || empresa.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "El ejecutivo no tiene una empresa asignada");
+        }
+        return ejecutivo;
+    }
+
+    private UsuarioResponse registrarConRol(RegistroUsuarioRequest req, Long rolId, String empresa) {
         String correo = normalizarCorreo(req.correo());
         String rut = RutUtil.formatear(req.rut());
         if (usuarioRepository.existsByCorreo(correo)) {
@@ -43,7 +80,9 @@ public class UsuarioService {
         if (usuarioRepository.existsByRut(rut)) {
             throw new ConflictoException("Ya existe una cuenta con ese RUT");
         }
-        Long rolId = req.rolId() != null ? req.rolId() : ROL_CLIENTE;
+        if (CORREOS_RESERVADOS.contains(correo)) {
+            throw new SolicitudInvalidaException("Cuenta reservada para un ejecutivo de empresa");
+        }
         exigirRol(rolId);
 
         Usuario usuario = Usuario.builder()
@@ -52,6 +91,7 @@ public class UsuarioService {
                 .correo(correo)
                 .contrasena(passwordEncoder.encode(req.contrasena()))
                 .rolId(rolId)
+                .empresa(empresa)
                 .telefono(texto(req.telefono()))
                 .direccion(texto(req.direccion()))
                 .ciudad(texto(req.ciudad()))
@@ -63,7 +103,7 @@ public class UsuarioService {
     public UsuarioResponse login(LoginRequest req) {
         String id = req.identificador().trim();
         Optional<Usuario> encontrado = id.contains("@")
-                ? usuarioRepository.findByCorreo(id.toLowerCase())
+                ? usuarioRepository.findByCorreo(normalizarCorreo(id))
                 : usuarioRepository.findByRut(RutUtil.formatear(id));
         Usuario usuario = encontrado
                 .filter(u -> passwordEncoder.matches(req.contrasena(), u.getContrasena()))
@@ -107,9 +147,12 @@ public class UsuarioService {
         if (usuarioRepository.existsByRutAndIdNot(rut, id)) {
             throw new ConflictoException("Ya existe otra cuenta con ese RUT");
         }
-        if (req.rolId() != null) {
-            exigirRol(req.rolId());
-            usuario.setRolId(req.rolId());
+        if (req.rolId() != null && !req.rolId().equals(usuario.getRolId())) {
+            throw new SolicitudInvalidaException("El rol de la cuenta no se puede cambiar desde el perfil");
+        }
+        if ((CORREOS_RESERVADOS.contains(correo) || usuario.getRolId() == 3L)
+                && !correo.equals(usuario.getCorreo())) {
+            throw new SolicitudInvalidaException("El correo de la cuenta ejecutiva está reservado");
         }
         usuario.setRut(rut);
         usuario.setNombre(req.nombre().trim());
@@ -123,6 +166,11 @@ public class UsuarioService {
     @Transactional
     public UsuarioResponse actualizarAvatar(Long id, String avatarBase64) {
         Usuario usuario = buscarEntidad(id);
+        try {
+            java.util.Base64.getDecoder().decode(avatarBase64);
+        } catch (IllegalArgumentException e) {
+            throw new SolicitudInvalidaException("La imagen debe estar codificada en Base64");
+        }
         usuario.setAvatar(avatarBase64);
         return aRespuesta(usuarioRepository.save(usuario));
     }
@@ -174,6 +222,6 @@ public class UsuarioService {
 
     private UsuarioResponse construir(Usuario u, String rolNombre) {
         return new UsuarioResponse(u.getId(), u.getRut(), u.getNombre(), u.getCorreo(), u.getRolId(),
-                rolNombre, u.getTelefono(), u.getDireccion(), u.getCiudad(), u.getAvatar());
+                rolNombre, u.getTelefono(), u.getDireccion(), u.getCiudad(), u.getAvatar(), u.getEmpresa());
     }
 }

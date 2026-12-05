@@ -13,5 +13,6 @@ public record UsuarioResponse(
         String telefono,
         String direccion,
         String ciudad,
-        @Schema(description = "Foto de perfil en Base64") String avatar) {
+        @Schema(description = "Foto de perfil en Base64") String avatar,
+        String empresa) {
 }

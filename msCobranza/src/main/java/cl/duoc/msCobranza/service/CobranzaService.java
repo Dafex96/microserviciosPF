@@ -49,28 +49,6 @@ public class CobranzaService {
     }
 
     @Transactional
-    public CompromisoResponse crear(CompromisoRequest req) {
-        if (compromisos.existsByFolio(req.folio())) {
-            throw new ReglaNegocioException("Ya existe un compromiso con el folio " + req.folio());
-        }
-        LocalDate hoy = LocalDate.now(clock);
-        Compromiso c = Compromiso.builder()
-                .folio(req.folio().trim())
-                .usuarioId(req.usuarioId())
-                .rutUsuario(req.rutUsuario())
-                .nombreUsuario(req.nombreUsuario())
-                .empresa(req.empresa().trim())
-                .concepto(req.concepto().trim())
-                .monto(req.monto())
-                .vencimiento(req.vencimiento())
-                .estado(req.vencimiento().isBefore(hoy) ? VENCIDO : PENDIENTE)
-                .recargo(req.recargo() == null ? 0 : req.recargo())
-                .numeroCuota(req.numeroCuota() == null ? "" : req.numeroCuota())
-                .build();
-        return CompromisoResponse.desde(compromisos.save(c));
-    }
-
-    @Transactional
     public void eliminar(String folio) {
         sincronizarVencidos();
         Compromiso c = buscar(folio);

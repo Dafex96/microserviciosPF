@@ -46,11 +46,11 @@ class UsuarioControllerTest {
     MockMvc mvc;
 
     private final UsuarioResponse respuesta = new UsuarioResponse(1L, "12.345.678-5", "Camila Rojas",
-            "camila@test.cl", 1L, "CLIENTE", "", "", "", null);
+            "camila@test.cl", 1L, "CLIENTE", "", "", "", null, null);
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new UsuarioController(service))
+        mvc = MockMvcBuilders.standaloneSetup(new UsuarioController(service, new cl.duoc.msUsuarios.service.Sesiones()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -134,15 +134,19 @@ class UsuarioControllerTest {
 
     @Test
     void actualizarPerfilAvatarYContrasena() throws Exception {
+        when(service.login(any())).thenReturn(respuesta);
+        String token = mvc.perform(post("/api/usuarios/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"identificador\":\"pedro@ejemplo.cl\",\"contrasena\":\"Clave.123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader("X-Session-Token");
         when(service.actualizar(eq(1L), any())).thenReturn(respuesta);
         when(service.actualizarAvatar(1L, "QUJD")).thenReturn(respuesta);
 
         String perfil = "{\"rut\":\"12.345.678-5\",\"nombre\":\"Camila R\",\"correo\":\"camila@test.cl\"}";
         mvc.perform(put("/api/usuarios/1").contentType(MediaType.APPLICATION_JSON).content(perfil))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/usuarios/1/avatar").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/usuarios/1/avatar").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"avatar\":\"QUJD\"}")).andExpect(status().isOk());
-        mvc.perform(put("/api/usuarios/1/avatar").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/usuarios/1/avatar").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"avatar\":\"\"}")).andExpect(status().isBadRequest());
 
         String clave = "{\"actual\":\"cli123\",\"nueva\":\"Nueva.123\"}";

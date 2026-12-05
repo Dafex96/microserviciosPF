@@ -102,41 +102,6 @@ class CobranzaServiceUnitTest {
         assertThrows(RecursoNoEncontradoException.class, () -> servicio.obtener("X"));
     }
 
-    private CompromisoRequest request(String folio, LocalDate venc, Integer recargo, String cuota) {
-        return new CompromisoRequest(folio, 1L, "1-9", "Ana", " Enel ", " Luz ", 10000, venc, recargo, cuota);
-    }
-
-    @Test
-    void crearConFolioRepetidoLanzaConflicto() {
-        when(compromisos.existsByFolio("A")).thenReturn(true);
-        assertThrows(ReglaNegocioException.class, () -> servicio.crear(request("A", HOY, 0, "")));
-        verify(compromisos, never()).save(any());
-    }
-
-    @Test
-    void crearConFechaFuturaQuedaPendienteYAplicaValoresPorDefecto() {
-        when(compromisos.save(any(Compromiso.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        CompromisoResponse r = servicio.crear(request("A", HOY.plusDays(3), null, null));
-
-        assertEquals(PENDIENTE, r.estado());
-        assertEquals(0, r.recargo());
-        assertEquals("", r.numeroCuota());
-        assertEquals("Enel", r.empresa());
-        assertEquals("Luz", r.concepto());
-    }
-
-    @Test
-    void crearConFechaPasadaQuedaVencido() {
-        when(compromisos.save(any(Compromiso.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        CompromisoResponse r = servicio.crear(request("A", HOY.minusDays(1), 500, "1/3"));
-
-        assertEquals(VENCIDO, r.estado());
-        assertEquals(10500, r.montoAPagar());
-        assertEquals("1/3", r.numeroCuota());
-    }
-
     @Test
     void eliminarCompromisoAbiertoSinPago() {
         Compromiso c = comp(1L, "A", PENDIENTE, HOY);

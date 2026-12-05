@@ -1,6 +1,5 @@
 package cl.duoc.msCobranza.service;
 
-import cl.duoc.msCobranza.dto.CompromisoRequest;
 import cl.duoc.msCobranza.exception.RecursoNoEncontradoException;
 import cl.duoc.msCobranza.exception.ReglaNegocioException;
 import cl.duoc.msCobranza.model.ServicioAsociado;
@@ -14,27 +13,19 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.text.Normalizer;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
 
 @Service
 public class ServicioAsociadoService {
-    private static final Set<String> ESTADOS_ABIERTOS = Set.of("Pendiente", "Vencido", "En revisión");
 
     private final ServicioAsociadoRepository servicios;
-    private final CobranzaService cobranza;
     private final RestClient usuarios;
-    private final Clock clock;
 
-    public ServicioAsociadoService(ServicioAsociadoRepository servicios, CobranzaService cobranza, Clock clock,
+    public ServicioAsociadoService(ServicioAsociadoRepository servicios,
                                   @Value("${pagoflex.usuarios.url:http://localhost:8080}") String usuariosUrl) {
         this.servicios = servicios;
-        this.cobranza = cobranza;
-        this.clock = clock;
         this.usuarios = RestClient.builder().baseUrl(usuariosUrl).build();
     }
 
@@ -47,9 +38,9 @@ public class ServicioAsociadoService {
     public ServicioResponse registrar(Long usuarioId, String nombre, String rut, String alias) {
         String claveRut = normalizarRut(rut);
         validarRut(claveRut);
-        Usuario usuario = buscarCliente(usuarioId);
-        Empresa empresa = catalogo(nombre);
-        ServicioAsociado asociado = new ServicioAsociado(usuarioId, empresa.nombre(), normalizarEmpresa(empresa.nombre()),
+        validarCliente(usuarioId);
+        String empresa = nombreCatalogo(nombre);
+        ServicioAsociado asociado = new ServicioAsociado(usuarioId, empresa, normalizarEmpresa(empresa),
                 formatearRut(claveRut), claveRut, alias.trim());
 
         try {
@@ -58,21 +49,10 @@ public class ServicioAsociadoService {
             throw new ReglaNegocioException("Ya existe un servicio para esta empresa y RUT");
         }
 
-        if (empresa.monto() > 0 && !tieneCobro(usuarioId, usuario, empresa, claveRut)) {
-            cobranza.crear(new CompromisoRequest("SERV-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase(Locale.ROOT),
-                    usuarioId, usuario.rut(), usuario.nombre(), empresa.nombre(), alias.trim(), empresa.monto(),
-                    LocalDate.now(clock).plusDays(30), null, null));
-        }
         return ServicioResponse.desde(asociado);
     }
 
-    private boolean tieneCobro(Long id, Usuario usuario, Empresa empresa, String rut) {
-        return normalizarRut(usuario.rut()).equals(rut) && cobranza.listar(id, null).stream().anyMatch(compromiso ->
-                compromiso.empresa().equalsIgnoreCase(empresa.nombre())
-                        && ESTADOS_ABIERTOS.contains(compromiso.estado().getEtiqueta()));
-    }
-
-    private Usuario buscarCliente(Long id) {
+    private void validarCliente(Long id) {
         Usuario usuario;
         try {
             usuario = usuarios.get().uri("/api/usuarios/{id}", id).retrieve().body(Usuario.class);
@@ -87,20 +67,19 @@ public class ServicioAsociadoService {
         if (usuario == null || !"CLIENTE".equalsIgnoreCase(usuario.rolNombre())) {
             throw new ReglaNegocioException("Solo los clientes pueden asociar servicios");
         }
-        return usuario;
     }
 
-    private static Empresa catalogo(String nombre) {
+    private static String nombreCatalogo(String nombre) {
         String clave = normalizarEmpresa(nombre);
         if (Set.of("duoc", "duocuc").contains(clave.replace(" ", ""))) {
-            return new Empresa("Duoc Uc", 0);
+            return "Duoc Uc";
         }
         return switch (clave) {
-            case "enel", "luz" -> new Empresa("Enel", 28_000);
-            case "agua", "aguas andinas" -> new Empresa("Aguas Andinas", 35_000);
-            case "internet" -> new Empresa("Internet", 23_000);
-            case "condominio" -> new Empresa("Condominio", 45_000);
-            default -> new Empresa(nombre.trim(), 30_000);
+            case "enel", "luz" -> "Enel";
+            case "agua", "aguas andinas" -> "Aguas Andinas";
+            case "internet" -> "Internet";
+            case "condominio" -> "Condominio";
+            default -> nombre.trim();
         };
     }
 
@@ -134,8 +113,7 @@ public class ServicioAsociadoService {
         return cuerpo + "-" + rut.charAt(rut.length() - 1);
     }
 
-    private record Empresa(String nombre, int monto) {}
-    private record Usuario(String rut, String nombre, String rolNombre) {}
+    private record Usuario(String rolNombre) {}
 
     public record ServicioResponse(Long id, Long usuarioId, String nombreEmpresa, String rutPagador, String alias) {
         static ServicioResponse desde(ServicioAsociado servicio) {

@@ -13,6 +13,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "usuarios")
 @Data
 @AllArgsConstructor
@@ -51,7 +52,12 @@ public class Usuario {
     @Builder.Default
     private String ciudad = "";
 
+    @Column(length = 100)
+    private String empresa;
+
+    private Integer versionClaveDemo;
+
     @Lob
-    @Column(name = "avatar")
+    @Column(name = "avatar", length = 3_000_000)
     private String avatar;
 }

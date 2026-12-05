@@ -85,9 +85,16 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void registrarConRolIndicado() {
-        UsuarioResponse r = service.registrar(registro(2L));
-        assertEquals("AGENTE", r.rolNombre());
+    void soloElEjecutivoPuedeRegistrarAgentes() {
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrar(registro(2L)));
+        Usuario ejecutivo = usuario(3L, "12.345.678-5", "miguel@aguasandinas.cl", "Clave.123", 3L);
+        when(usuarioRepository.findById(3L)).thenReturn(Optional.of(ejecutivo));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.registrarAgente(registro(1L), 3L));
+        ejecutivo.setEmpresa("Aguas Andinas");
+        UsuarioResponse agente = service.registrarAgente(registro(1L), 3L);
+        assertEquals("AGENTE", agente.rolNombre());
+        assertEquals("Aguas Andinas", agente.empresa());
     }
 
     @Test
@@ -188,12 +195,14 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void actualizarPermiteCambiarRutValidoYRol() {
+    void actualizarPermiteCambiarRutValidoYConservaElRol() {
         existente();
+        assertThrows(SolicitudInvalidaException.class, () -> service.actualizar(1L, new ActualizarUsuarioRequest(
+                "12.345.678-5", "Sofia P", "sofia@gmail.com", 2L, null, null, null)));
         UsuarioResponse r = service.actualizar(1L, new ActualizarUsuarioRequest(
-                "12.345.678-5", "Sofia P", "sofia@gmail.com", 2L, null, null, null));
+                "12.345.678-5", "Sofia P", "sofia@gmail.com", 1L, null, null, null));
         assertEquals("12.345.678-5", r.rut());
-        assertEquals("AGENTE", r.rolNombre());
+        assertEquals("CLIENTE", r.rolNombre());
     }
 
     @Test

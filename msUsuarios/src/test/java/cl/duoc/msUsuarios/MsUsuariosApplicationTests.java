@@ -22,7 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "pagoflex.cuentas.prueba.ejecutivos.clave=ClaveEjecutivoPrueba.2026",
+        "pagoflex.cuentas.prueba.agentes.clave=ClaveAgentePrueba.2026"
+})
 class MsUsuariosApplicationTests {
 
     @Autowired
@@ -39,8 +42,27 @@ class MsUsuariosApplicationTests {
     void datosDePruebaPermitenIniciarSesion() {
         UsuarioResponse sofia = usuarioService.login(new LoginRequest("sofia@gmail.com", "cli123"));
         assertEquals("CLIENTE", sofia.rolNombre());
-        UsuarioResponse matias = usuarioService.login(new LoginRequest("10.625.244-K", "age123"));
+        UsuarioResponse matias = usuarioService.login(new LoginRequest("matias@agenteduoc.cl", "ClaveAgentePrueba.2026"));
         assertEquals("AGENTE", matias.rolNombre());
+        assertThrows(CredencialesInvalidasException.class,
+                () -> usuarioService.login(new LoginRequest("matias@pagoflex.com", "ClaveAgentePrueba.2026")));
+        UsuarioResponse carla = usuarioService.login(new LoginRequest("carla@duocuc.cl", "ClaveEjecutivoPrueba.2026"));
+        assertEquals("EJECUTIVO", carla.rolNombre());
+        assertEquals("Duoc Uc", carla.empresa());
+        assertEquals("Duoc Uc", matias.empresa());
+        UsuarioResponse ejecutivoAguas = usuarioService.login(
+                new LoginRequest("miguel@aguasandinas.cl", "ClaveEjecutivoPrueba.2026"));
+        UsuarioResponse agenteAguas = usuarioService.login(
+                new LoginRequest("lucia@agenteagua.cl", "ClaveAgentePrueba.2026"));
+        assertEquals("Aguas Andinas", ejecutivoAguas.empresa());
+        assertEquals("Aguas Andinas", agenteAguas.empresa());
+        assertEquals("EJECUTIVO", ejecutivoAguas.rolNombre());
+        assertEquals("AGENTE", agenteAguas.rolNombre());
+        var clientes = usuarioService.listarClientesParaCompromiso(ejecutivoAguas.id());
+        assertTrue(clientes.stream().anyMatch(cliente -> "Sofia Perez".equals(cliente.nombre())));
+        assertTrue(clientes.stream().noneMatch(cliente -> "Miguel".equals(cliente.nombre())));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> usuarioService.listarClientesParaCompromiso(agenteAguas.id()));
         assertThrows(CredencialesInvalidasException.class,
                 () -> usuarioService.login(new LoginRequest("sofia@gmail.com", "mala")));
     }
@@ -59,6 +81,8 @@ class MsUsuariosApplicationTests {
         UsuarioResponse editado = usuarioService.actualizar(nuevo.id(), new ActualizarUsuarioRequest(
                 "12.345.678-5", "Camila R", "camila@test.cl", null, "+56911111111", "Calle 1", "Santiago"));
         assertEquals("Santiago", editado.ciudad());
+        usuarioService.actualizarAvatar(nuevo.id(), "QUJD");
+        assertEquals("QUJD", usuarioService.login(new LoginRequest("camila@test.cl", "Clave.123")).avatar());
     }
 
     @Test

@@ -4,17 +4,12 @@ import cl.duoc.msCobranza.dto.*;
 import cl.duoc.msCobranza.model.Compromiso;
 import cl.duoc.msCobranza.model.EstadoCompromiso;
 import cl.duoc.msCobranza.service.CobranzaService;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,17 +32,6 @@ class CompromisoControllerTest {
                 .recargo(0).numeroCuota("").build());
     }
 
-    @BeforeEach
-    void contextoHttp() {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/cobranza/compromisos");
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-    }
-
-    @AfterEach
-    void limpiar() {
-        RequestContextHolder.resetRequestAttributes();
-    }
-
     @Test
     void listarConvierteElEstadoDeTexto() {
         when(servicio.listar(1L, EstadoCompromiso.EN_REVISION)).thenReturn(List.of(respuesta(EstadoCompromiso.EN_REVISION)));
@@ -68,16 +52,12 @@ class CompromisoControllerTest {
     }
 
     @Test
-    void crearResponde201ConLocation() {
-        CompromisoRequest req = new CompromisoRequest("PF-1", 1L, null, null, "Enel", "Luz", 1000,
-                LocalDate.of(2026, 12, 1), 0, "");
-        when(servicio.crear(req)).thenReturn(respuesta(EstadoCompromiso.PENDIENTE));
-
-        ResponseEntity<CompromisoResponse> r = controller.crear(req);
-
-        assertEquals(201, r.getStatusCode().value());
-        assertNotNull(r.getHeaders().getLocation());
-        assertTrue(r.getHeaders().getLocation().toString().endsWith("/api/cobranza/compromisos/PF-1"));
+    void unClienteNoPuedeCrearCompromisosDesdeLaRutaGeneral() throws Exception {
+        org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build()
+                .perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/cobranza/compromisos").contentType("application/json").content("{}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isMethodNotAllowed());
+        verifyNoInteractions(servicio);
     }
 
     @Test

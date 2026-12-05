@@ -38,6 +38,7 @@ class OperacionesMigradasTest {
     @Autowired CuotasService cuotas;
     @Autowired EjecutivoService ejecutivos;
     @Autowired Clock clock;
+    @Autowired cl.duoc.msCobranza.repository.CompromisoRepository compromisos;
 
     @DynamicPropertySource
     static void configurarApis(DynamicPropertyRegistry registro) {
@@ -51,18 +52,19 @@ class OperacionesMigradasTest {
     }
 
     @Test
-    void registraServicioYCompromisoEnLaMismaBase() {
+    void asociaServicioSinCrearCompromiso() {
         var servicio = servicios.registrar(1L, "Internet", RUT_CLIENTE, "Internet de prueba");
         assertEquals("Internet", servicio.nombreEmpresa());
         assertTrue(servicios.listar(1L).contains(servicio));
-        assertTrue(cobranza.listar(1L, null).stream().anyMatch(c -> c.concepto().equals(servicio.alias())));
+        assertFalse(cobranza.listar(1L, null).stream().anyMatch(c -> c.concepto().equals(servicio.alias())));
     }
 
     @Test
     void planDistribuyeSaldoYAplazamientoActualizaCuotasPosteriores() {
-        servicios.registrar(1L, "Internet", RUT_CLIENTE, "Cuotas de prueba");
-        String folio = cobranza.listar(1L, null).stream()
-                .filter(c -> c.concepto().equals("Cuotas de prueba")).findFirst().orElseThrow().folio();
+        String folio = compromisos.saveAndFlush(cl.duoc.msCobranza.model.Compromiso.builder()
+                .folio("PF-CUOTAS-TEST").usuarioId(1L).empresa("Internet").concepto("Cuotas de prueba")
+                .monto(23_000).vencimiento(LocalDate.now(clock).plusDays(20))
+                .estado(EstadoCompromiso.PENDIENTE).build()).getFolio();
         List<CompromisoResponse> plan = cuotas.crear(folio, 1L, 3);
         assertEquals(23_000, plan.stream().mapToInt(CompromisoResponse::monto).sum());
         assertEquals(1, plan.stream().map(CompromisoResponse::planId).distinct().count());
@@ -93,6 +95,18 @@ class OperacionesMigradasTest {
         return "http://127.0.0.1:" + SIMULADOR.getAddress().getPort();
     }
 
+    @Test
+    void ejecutivoDeAguasAsignaYVeSoloCompromisosDeSuEmpresa() {
+        LocalDate vence = LocalDate.now(clock).plusDays(10);
+        String duoc = ejecutivos.crear(3L, RUT_CLIENTE, "Matrícula Duoc", 1000, vence, null).getFirst().folio();
+        var aguas = ejecutivos.crear(4L, RUT_CLIENTE, "Agua diciembre", 1000, vence, null).getFirst();
+        assertEquals("Aguas Andinas", aguas.empresa());
+        assertTrue(ejecutivos.listar(4L).stream().anyMatch(c -> c.folio().equals(aguas.folio())));
+        assertFalse(ejecutivos.listar(4L).stream().anyMatch(c -> c.folio().equals(duoc)));
+        assertThrows(cl.duoc.msCobranza.exception.RecursoNoEncontradoException.class,
+                () -> ejecutivos.anular(4L, duoc, "Anular"));
+    }
+
     private static HttpServer iniciarSimulador() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -100,12 +114,13 @@ class OperacionesMigradasTest {
                     {"id":1,"rut":"12.345.678-5","nombre":"Cliente de prueba","rolNombre":"CLIENTE"}
                     """;
             String ejecutivo = """
-                    {"id":3,"correo":"carla@duocuc.cl","rolNombre":"EJECUTIVO"}
+                    {"id":3,"correo":"carla@duocuc.cl","rolNombre":"EJECUTIVO","empresa":"Duoc Uc"}
                     """;
             server.createContext("/", intercambio -> {
                 String respuesta = switch (intercambio.getRequestURI().getPath()) {
                     case "/api/usuarios/1" -> cliente;
                     case "/api/usuarios/3" -> ejecutivo;
+                    case "/api/usuarios/4" -> "{\"id\":4,\"rolNombre\":\"EJECUTIVO\",\"empresa\":\"Aguas Andinas\"}";
                     case "/api/usuarios/buscar" -> "[" + cliente + "]";
                     default -> null;
                 };
